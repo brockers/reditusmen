@@ -86,9 +86,52 @@ const DB = {
 // intialize our heatmap
 const cal = new CalHeatmap();
 
-// Fasting is only on Wednesdays and Fridays
+// A calendar date as a YYYYMMDD number, the format used in feastDays.js
+function dateKey(date) {
+  return date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
+}
+
+// The reverse of dateKey... null if the number is not a real calendar date
+function dateFromKey(key) {
+  if (!Number.isInteger(key)) { return null; }
+  const date = new Date(Math.floor(key / 10000), Math.floor(key / 100) % 100 - 1, key % 100);
+  return dateKey(date) === key ? date : null;
+}
+
+// Turn the lists in feastDays.js into one set of YYYYMMDD numbers. Every year
+// is combined (the year a date is listed under is only for keeping the file
+// tidy), single days and [from, to] ranges are both allowed, and anything that
+// is not a real date is skipped rather than breaking the app.
+function expandFeastDays(data) {
+  const days = new Set();
+  const skip = (entry) => console.log("Ignoring feast day entry that is not a valid date: " + JSON.stringify(entry));
+  Object.values(data || {}).forEach((entries) => {
+    if (!Array.isArray(entries)) { return skip(entries); }
+    entries.forEach((entry) => {
+      const range = Array.isArray(entry) ? entry : [entry, entry];
+      const from = dateFromKey(range[0]);
+      const to = dateFromKey(range[1]);
+      // Ranges longer than a year are certainly a typo
+      if (range.length !== 2 || !from || !to || to < from || (to - from) > 366 * DAY_MS) { return skip(entry); }
+      for (let d = from; d <= to; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+        days.add(dateKey(d));
+      }
+    });
+  });
+  return days;
+}
+
+// feastDays comes from feastDays.js... if that file is missing every Wednesday and Friday is a fast day
+const feastDaySet = expandFeastDays(typeof feastDays !== "undefined" ? feastDays : {});
+
+// Feast days have no fasting or abstaining
+function isFeastDay(date) {
+  return feastDaySet.has(dateKey(date));
+}
+
+// Fasting is only on Wednesdays and Fridays, and never on a feast day
 function isFastDay(date) {
-  return date.getDay() === 3 || date.getDay() === 5;
+  return (date.getDay() === 3 || date.getDay() === 5) && !isFeastDay(date);
 }
 
 // The practices that apply on a given day... the checklist and the report both use this

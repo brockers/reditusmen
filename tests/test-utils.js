@@ -7,11 +7,33 @@ const TestUtils = {
     PRACTICE_IDS: ['sl', 'cs', 'ex', 'pc', 'tv', 'al', 'sn', 'mu', 'pu', 'fa', 'hh', 'mo', 'ne', 're', 'ci'],
     HOUR_MS: 60 * 60 * 1000,
 
-    // Day 1 is always a Monday, so these day indexes (0 = day 1) are fixed weekdays
-    MONDAY: 0,
-    WEDNESDAY: 2,
-    FRIDAY: 4,
-    SUNDAY: 6,
+    // Day indexes (0 = day 1) for one ordinary week: the first week with no feast
+    // day on its Wednesday or Friday. Day 1 is always a Monday, so every 7th day is a Monday.
+    // These are getters because script.js has not loaded yet when this file runs.
+    get MONDAY() {
+        const feast = i => config.days[i] && isFeastDay(new Date(config.days[i].date));
+        const first = config.days.findIndex((d, i) => i % 7 === 0 && i + 6 < config.days.length && !feast(i + 2) && !feast(i + 4));
+        return first === -1 ? 0 : first;
+    },
+    get WEDNESDAY() { return this.MONDAY + 2; },
+    get THURSDAY() { return this.MONDAY + 3; },
+    get FRIDAY() { return this.MONDAY + 4; },
+    get SUNDAY() { return this.MONDAY + 6; },
+
+    // Indexes of every Wednesday and Friday in the program
+    wednesdaysAndFridays: function() {
+        return config.days.map((d, i) => i).filter(i => [3, 5].includes(new Date(config.days[i].date).getDay()));
+    },
+
+    // Indexes of the Wednesdays and Fridays that are feast days (no fasting)
+    wedFriFeastDays: function() {
+        return this.wednesdaysAndFridays().filter(i => isFeastDay(new Date(config.days[i].date)));
+    },
+
+    // Indexes of the Wednesdays and Fridays on which fasting applies
+    wedFriFastDays: function() {
+        return this.wednesdaysAndFridays().filter(i => !isFeastDay(new Date(config.days[i].date)));
+    },
 
     // Replace localStorage with an in-memory copy so the tests never touch real saved data
     mockLocalStorage: function() {

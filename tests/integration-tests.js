@@ -206,12 +206,29 @@ QUnit.module('Checklist', function(hooks) {
         assert.ok(fa.hidden, 'Hidden on Monday');
         TestUtils.showDay(TestUtils.WEDNESDAY);
         assert.notOk(fa.hidden, 'Shown on Wednesday');
-        TestUtils.showDay(3);
+        TestUtils.showDay(TestUtils.THURSDAY);
         assert.ok(fa.hidden, 'Hidden on Thursday');
         TestUtils.showDay(TestUtils.FRIDAY);
         assert.notOk(fa.hidden, 'Shown on Friday');
         TestUtils.showDay(TestUtils.SUNDAY);
         assert.ok(fa.hidden, 'Hidden on Sunday');
+    });
+
+    QUnit.test('Fasting item is hidden on feast days', function(assert) {
+        const feasts = TestUtils.wedFriFeastDays();
+        if (feasts.length === 0) {
+            assert.ok(true, 'No feast days fall on a Wednesday or Friday this year');
+            return;
+        }
+        const fa = document.getElementById('fa');
+        feasts.forEach(index => {
+            TestUtils.showDay(index);
+            assert.ok(fa.hidden, `Hidden on ${new Date(config.days[index].date).toDateString()}`);
+        });
+        TestUtils.showDay(TestUtils.wedFriFastDays()[0]);
+        assert.notOk(fa.hidden, 'Shown on the first fast day');
+        TestUtils.showDay(feasts[0]);
+        assert.ok(fa.hidden, 'Hidden again when going back to a feast day');
     });
 });
 
@@ -253,9 +270,9 @@ QUnit.module('Workout Tracking', function(hooks) {
     });
 
     QUnit.test('Weeks run Monday through Sunday', function(assert) {
-        config.days[TestUtils.SUNDAY].results.ex = true;
+        config.days[6].results.ex = true;
 
-        TestUtils.showDay(TestUtils.MONDAY);
+        TestUtils.showDay(0);
         assert.equal(exDays().innerText, '1', 'Sunday workout counts for that week\'s Monday');
         TestUtils.showDay(7);
         assert.equal(exDays().innerText, '0', 'Sunday workout does not count for the next Monday');

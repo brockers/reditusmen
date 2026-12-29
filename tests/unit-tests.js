@@ -63,8 +63,8 @@ QUnit.module('Week Calculations', function() {
 
     QUnit.test('The first Sunday belongs to the first week', function(assert) {
         // The old year-based weeks split the week containing New Year's Day
-        assert.equal(config.days[TestUtils.SUNDAY].week, config.days[TestUtils.MONDAY].week, 'Day 7 (Sunday) is in the same week as day 1 (Monday)');
-        assert.notEqual(config.days[7].week, config.days[TestUtils.SUNDAY].week, 'Day 8 (Monday) starts a new week');
+        assert.equal(config.days[6].week, config.days[0].week, 'Day 7 (Sunday) is in the same week as day 1 (Monday)');
+        assert.notEqual(config.days[7].week, config.days[6].week, 'Day 8 (Monday) starts a new week');
     });
 });
 
@@ -147,8 +147,8 @@ QUnit.module('Day Selection', function(hooks) {
 });
 
 QUnit.module('Daily Practices', function() {
-    // Dates for one full week of the program, Monday (index 0) through Sunday (index 6)
-    const weekDates = () => config.days.slice(0, 7).map(d => new Date(d.date));
+    // Dates for one ordinary week of the program, Monday through Sunday
+    const weekDates = () => config.days.slice(TestUtils.MONDAY, TestUtils.MONDAY + 7).map(d => new Date(d.date));
 
     QUnit.test('Fasting is only on Wednesdays and Fridays', function(assert) {
         const expected = [false, false, true, false, true, false, false];
@@ -157,6 +157,43 @@ QUnit.module('Daily Practices', function() {
         weekDates().forEach((date, i) => {
             assert.strictEqual(isFastDay(date), expected[i], `${names[i]} ${expected[i] ? 'is' : 'is not'} a fast day`);
         });
+    });
+
+    QUnit.test('No fasting on Wednesdays and Fridays that are feast days', function(assert) {
+        const feasts = TestUtils.wedFriFeastDays();
+        if (feasts.length === 0) {
+            assert.ok(true, 'No feast days fall on a Wednesday or Friday this year');
+            return;
+        }
+        feasts.forEach(index => {
+            const date = new Date(config.days[index].date);
+            assert.strictEqual(isFastDay(date), false, `${date.toDateString()} is not a fast day`);
+            assert.equal(practicesFor(date).length, 14, `${date.toDateString()} has 14 practices`);
+            assert.notOk(practicesFor(date).includes('fa'), `${date.toDateString()} does not include fasting`);
+        });
+    });
+
+    QUnit.test('Every other Wednesday and Friday is a fast day', function(assert) {
+        const fasts = TestUtils.wedFriFastDays();
+        assert.ok(fasts.length > 0, 'The program still has fast days');
+        fasts.forEach(index => {
+            const date = new Date(config.days[index].date);
+            assert.strictEqual(isFastDay(date), true, `${date.toDateString()} is a fast day`);
+        });
+    });
+
+    QUnit.test('A feast day on another weekday changes nothing', function(assert) {
+        const index = config.days.findIndex(d => {
+            const date = new Date(d.date);
+            return isFeastDay(date) && ![3, 5].includes(date.getDay());
+        });
+        if (index === -1) {
+            assert.ok(true, 'Every feast day this year is a Wednesday or Friday');
+            return;
+        }
+        const date = new Date(config.days[index].date);
+        assert.strictEqual(isFastDay(date), false, `${date.toDateString()} is not a fast day`);
+        assert.equal(practicesFor(date).length, 14, `${date.toDateString()} has the usual 14 practices`);
     });
 
     QUnit.test('Fast days have all 15 practices', function(assert) {
@@ -168,7 +205,7 @@ QUnit.module('Daily Practices', function() {
     });
 
     QUnit.test('Other days, including Sundays, have 14 practices', function(assert) {
-        [0, 1, 3, 5, TestUtils.SUNDAY].forEach(index => {
+        [TestUtils.MONDAY, TestUtils.MONDAY + 1, TestUtils.THURSDAY, TestUtils.MONDAY + 5, TestUtils.SUNDAY].forEach(index => {
             const practices = practicesFor(new Date(config.days[index].date));
             assert.equal(practices.length, 14, `Day ${index + 1} has 14 practices`);
             assert.notOk(practices.includes('fa'), `Day ${index + 1} does not include fasting`);
@@ -178,6 +215,97 @@ QUnit.module('Daily Practices', function() {
     QUnit.test('Practices are the 15 known ids', function(assert) {
         const wednesday = practicesFor(new Date(config.days[TestUtils.WEDNESDAY].date));
         assert.deepEqual(wednesday.slice().sort(), TestUtils.PRACTICE_IDS.slice().sort(), 'A fast day lists every practice id');
+    });
+});
+
+QUnit.module('Feast Days', function() {
+    const sorted = set => Array.from(set).sort((a, b) => a - b);
+
+    QUnit.test('dateKey writes dates as YYYYMMDD numbers', function(assert) {
+        assert.strictEqual(dateKey(new Date(2027, 0, 8)), 20270108, 'January 8, 2027');
+        assert.strictEqual(dateKey(new Date(2026, 11, 28, 23, 59)), 20261228, 'December 28, 2026 late in the evening');
+        assert.strictEqual(dateKey(new Date(2028, 1, 29)), 20280229, 'Leap day');
+    });
+
+    QUnit.test('dateFromKey reads YYYYMMDD numbers and rejects bad ones', function(assert) {
+        assert.equal(dateFromKey(20270108).getTime(), new Date(2027, 0, 8).getTime(), '20270108 is January 8, 2027');
+        assert.equal(dateFromKey(20280229).getTime(), new Date(2028, 1, 29).getTime(), 'Leap day is a real date');
+        assert.strictEqual(dateFromKey(20270230), null, 'February 30 is not a date');
+        assert.strictEqual(dateFromKey(20271301), null, 'Month 13 is not a date');
+        assert.strictEqual(dateFromKey(20270100), null, 'Day 0 is not a date');
+        assert.strictEqual(dateFromKey('20270108'), null, 'Text is not accepted');
+        assert.strictEqual(dateFromKey(undefined), null, 'Missing value is not accepted');
+    });
+
+    QUnit.test('Single days are listed as they are', function(assert) {
+        const days = expandFeastDays({ 2027: [20270108, 20270319] });
+        assert.deepEqual(sorted(days), [20270108, 20270319], 'Both days are feast days');
+    });
+
+    QUnit.test('A range includes every day from the first through the last', function(assert) {
+        const days = expandFeastDays({ 2027: [[20270106, 20270109]] });
+        assert.deepEqual(sorted(days), [20270106, 20270107, 20270108, 20270109], 'All four days are feast days');
+    });
+
+    QUnit.test('A range can cross from one year into the next', function(assert) {
+        const days = expandFeastDays({ 2027: [[20261230, 20270102]] });
+        assert.deepEqual(sorted(days), [20261230, 20261231, 20270101, 20270102], 'December into January');
+    });
+
+    QUnit.test('Days and ranges can be mixed, and every year is combined', function(assert) {
+        const days = expandFeastDays({
+            2027: [[20261228, 20261229], 20270319],
+            2028: [20280112, [20280301, 20280302]]
+        });
+        assert.deepEqual(sorted(days), [20261228, 20261229, 20270319, 20280112, 20280301, 20280302], 'All listed days from both years');
+    });
+
+    QUnit.test('Adding another year does not change an earlier year', function(assert) {
+        const before = expandFeastDays({ 2027: [[20261228, 20270110], 20270319] });
+        const after = expandFeastDays({ 2027: [[20261228, 20270110], 20270319], 2028: [20280126, [20280301, 20280305]] });
+        assert.ok(sorted(before).every(day => after.has(day)), 'Every 2027 feast day is still a feast day');
+        assert.equal(after.size, before.size + 6, 'Only the 2028 days were added');
+    });
+
+    QUnit.test('Entries that are not valid dates are skipped', function(assert) {
+        const days = expandFeastDays({
+            2027: [20270108, 20270230, 'Jan 8', null, [20270110, 20270105], [20270101], [20270101, 20270102, 20270103], [20250101, 20270101]],
+            2028: 20280101,
+            2029: [20290102]
+        });
+        assert.deepEqual(sorted(days), [20270108, 20290102], 'Only the valid days are kept');
+    });
+
+    QUnit.test('No feast days at all is fine', function(assert) {
+        assert.equal(expandFeastDays({}).size, 0, 'Empty list');
+        assert.equal(expandFeastDays(undefined).size, 0, 'Missing list');
+        assert.equal(expandFeastDays({ 2027: [] }).size, 0, 'Year with nothing listed');
+    });
+
+    QUnit.test('feastDays.js is loaded and every entry is a valid date', function(assert) {
+        assert.equal(typeof feastDays, 'object', 'feastDays is defined');
+        let expected = 0;
+        Object.entries(feastDays).forEach(([programYear, entries]) => {
+            assert.ok(/^\d{4}$/.test(programYear), `${programYear} is a year`);
+            assert.ok(Array.isArray(entries), `${programYear} is a list`);
+            entries.forEach(entry => {
+                const range = Array.isArray(entry) ? entry : [entry, entry];
+                const from = dateFromKey(range[0]);
+                const to = dateFromKey(range[1]);
+                assert.ok(range.length === 2 && from && to && from <= to, `${JSON.stringify(entry)} is a valid day or range`);
+                expected += expandFeastDays({ x: [entry] }).size;
+            });
+        });
+        assert.ok(feastDaySet.size > 0 || expected === 0, 'The listed days are in use');
+    });
+
+    QUnit.test('isFeastDay matches feastDays.js for every day of the program', function(assert) {
+        const listed = expandFeastDays(feastDays);
+        assert.expect(90);
+        config.days.forEach((day, index) => {
+            const date = new Date(day.date);
+            assert.strictEqual(isFeastDay(date), listed.has(dateKey(date)), `Day ${index + 1} (${date.toDateString()})`);
+        });
     });
 });
 
@@ -295,6 +423,20 @@ QUnit.module('Report Calculations', function(hooks) {
         assert.equal(getHeatMapTooltip(14 / 15, wednesday, 'Day B'), '14 of 15 on Day B', 'Wednesday without the fast');
         assert.equal(getHeatMapTooltip(1, sunday, 'Day C'), '14 of 14 on Day C', 'Perfect Sunday is out of 14');
         assert.equal(getHeatMapTooltip(13 / 14, sunday, 'Day C'), '13 of 14 on Day C', 'Sunday missing one');
+    });
+
+    QUnit.test('Feast days are out of 14, even on Wednesdays and Fridays', function(assert) {
+        const feasts = TestUtils.wedFriFeastDays();
+        if (feasts.length === 0) {
+            assert.ok(true, 'No feast days fall on a Wednesday or Friday this year');
+            return;
+        }
+        const index = feasts[0];
+        const withoutFast = TestUtils.PRACTICE_IDS.filter(id => id !== 'fa');
+        checkAll(index, withoutFast);
+
+        assert.equal(getHeatMapData(config)[index].value, 1, 'All 14 checked is a perfect day');
+        assert.equal(getHeatMapTooltip(1, new Date(config.days[index].date), 'Day D'), '14 of 14 on Day D', 'Tooltip is out of 14');
     });
 
     QUnit.test('Tooltip for days outside the program is just the date', function(assert) {

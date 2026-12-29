@@ -42,6 +42,7 @@ npx http-server  # if Node.js is available
 
 **Core Files:**
 - `index.html` - Application structure and UI (contains version number)
+- `feastDays.js` - The list of feast days (no fasting or abstaining), edited each year
 - `script.js` - All application logic including:
   - Easter date calculation and 90-day program setup
   - LocalStorage management (key: "2025disciple90")
@@ -55,6 +56,8 @@ The app tracks 15 daily practices for 90 days. Data is stored in localStorage as
 - Days keyed by date strings
 - Each day contains boolean flags for 15 practices
 - Weekly workout data stored separately
+
+**Feast days:** `feastDays.js` lists the days with no fasting or abstaining, grouped by program year as `YYYYMMDD` numbers: a single day (`20270319`) or a `[from, to]` range. On those days the "Fast & Abstain" item is hidden even on a Wednesday or Friday. Add each year's feast days when updating the Easter date, and never remove earlier years (that keeps saved data for those years correct). It is a `.js` file loaded by a script tag rather than `.json`, so the app starts without waiting on a network request. For 2027 the Christmas feast days overlap the 90 days, so there is no fasting until Jan 11.
 
 **Key Date:** Easter is hardcoded in script.js:712 as `new Date('2026-04-05')`. Update this annually.
 

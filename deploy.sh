@@ -32,6 +32,7 @@ ENV_FILE=".env.deploy-aws"
 SITE_FILES=(
   "index.html"
   "script.js"
+  "feastDays.js"
   "style.css"
   "manifest.json"
   "favicon.ico"
