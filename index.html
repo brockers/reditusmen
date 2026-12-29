@@ -1,12 +1,20 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 	<head>
+		<meta charset="UTF-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1">
-		<title> Reditus Men</title>
-		<link rel="manifest" href="/manifest.json">
+		<!-- When changing the version, also change the ?v= values below -->
+		<meta name="version" content="3.1.0">
+		<meta name="description" content="Daily Checklist Tracker for Reditus Men">
+		<meta name="theme-color" content="#3367D6">
+		<title>Reditus Men</title>
+		<link rel="icon" href="/favicon.ico" sizes="48x48">
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+		<link rel="apple-touch-icon" href="/images/maskable_icon_x192.png">
+		<link rel="manifest" href="/manifest.json?v=3.1.0">
 		<link rel="stylesheet" href="/flatpickr.min.css">
 		<link rel="stylesheet" href="/cal-heatmap.css">
-		<link rel="stylesheet" href="style.css">
+		<link rel="stylesheet" href="/style.css?v=3.1.0">
 		<script src="/flatpickr.min.js"></script>
 		<script src="/d3.v7.min.js"></script>
 		<script src="/popper.js"></script>
@@ -18,43 +26,43 @@
 			<div class="checklist-app">
 				<h2>
 					<span id="daycount">Daily Checklist </span>
-					<span><img id="pageLogo" src="images/checklist.png" alt="Daily Checklist"></span>
+					<span><img id="pageLogo" src="images/checklist.png" alt=""></span>
 					<span id="reportSwitch">
 						<label class="switch">
-							<input id="reportOn" type="checkbox">
+							<input id="reportOn" type="checkbox" aria-label="Show observance report">
 							<span class="slider round"></span>
 						</label>
 					</span>
 				</h2>
-				<span id="checklistInput">
+				<div id="checklistInput">
 					<div class="row">
-						<input type="text" id="view-date" placeholder="">
-						<button id="goToToday">Today</button>
+						<input type="text" id="view-date" placeholder="" aria-label="Day to view">
+						<button id="goToToday" type="button">Today</button>
 					</div>
 					<ul id="list-container">
-						<li id="fa">Fast & Abstain from Meat</li>
-						<li id="sl">Full Nights Sleep</li>
-						<li id="mo">Make a Morning Offering</li>
-						<li id="re">Daily Reading (<span id="reading" class="info">Bible</span>)</li>
-						<li id="cs">Cold Showers</li>
-						<li id="ex">Exercise (<span id="exDays">1</span> of 3 finish this week)</li>
-						<li id="hh">Make a Holy Hour</li>
-						<li id="pc">Avoided Smartphone & Computer Use</li>
-						<li id="tv">No TV or Video Games</li>
-						<li id="al">No Alcohol, Soft Drinks, or Sweet Drinks</li>
-						<li id="sn">No Snacking, Sweets, or Desserts </li>
-						<li id="mu">Only Listen to Spiritually uplifting music</li>
-						<li id="pu">No Unnecessary Purchases</li>
-						<li id="ci">Check in with your accountability partner</li>
-						<li id="ne">Make a Nightly Examination</li>
+						<li id="fa" role="checkbox" aria-checked="false" tabindex="0">Fast &amp; Abstain from Meat</li>
+						<li id="sl" role="checkbox" aria-checked="false" tabindex="0">Full Nights Sleep</li>
+						<li id="mo" role="checkbox" aria-checked="false" tabindex="0">Make a Morning Offering</li>
+						<li id="re" role="checkbox" aria-checked="false" tabindex="0">Daily Reading (<span id="reading" class="info">Bible</span>)</li>
+						<li id="cs" role="checkbox" aria-checked="false" tabindex="0">Cold Showers</li>
+						<li id="ex" role="checkbox" aria-checked="false" tabindex="0">Exercise (<span id="exDays">0</span> of 3 finish this week)</li>
+						<li id="hh" role="checkbox" aria-checked="false" tabindex="0">Make a Holy Hour</li>
+						<li id="pc" role="checkbox" aria-checked="false" tabindex="0">Avoided Smartphone &amp; Computer Use</li>
+						<li id="tv" role="checkbox" aria-checked="false" tabindex="0">No TV or Video Games</li>
+						<li id="al" role="checkbox" aria-checked="false" tabindex="0">No Alcohol, Soft Drinks, or Sweet Drinks</li>
+						<li id="sn" role="checkbox" aria-checked="false" tabindex="0">No Snacking, Sweets, or Desserts</li>
+						<li id="mu" role="checkbox" aria-checked="false" tabindex="0">Only Listen to Spiritually uplifting music</li>
+						<li id="pu" role="checkbox" aria-checked="false" tabindex="0">No Unnecessary Purchases</li>
+						<li id="ci" role="checkbox" aria-checked="false" tabindex="0">Check in with your accountability partner</li>
+						<li id="ne" role="checkbox" aria-checked="false" tabindex="0">Make a Nightly Examination</li>
 					</ul>
-				</span>
-				<span id="calendarReport">
+				</div>
+				<div id="calendarReport">
 					<div id="cal-heatmap"></div>
-				</span>
-				<span class="version">v3.0.0</span>
+				</div>
+				<span id="version" class="version">v3.1.0</span>
 			</div>
 		</div>
-		<script src="/script.js"></script>
+		<script src="/script.js?v=3.1.0"></script>
 	</body>
 </html>

@@ -3,57 +3,95 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- script.js copies this into the version footer -->
+    <meta name="version" content="0.0.0-test">
+    <!-- Resolve everything from the app folder, the same as index.html (script.js loads images by relative path) -->
+    <base href="../">
     <title>Reditus Men - Test Suite</title>
     <link rel="stylesheet" href="https://code.jquery.com/qunit/qunit-2.20.0.css">
+    <link rel="stylesheet" href="flatpickr.min.css">
+    <link rel="stylesheet" href="cal-heatmap.css">
+    <style>
+        /* Keep the app rendered (so focus, flatpickr and the heatmap work) but out of the way */
+        #app-under-test { position: absolute; left: -10000px; top: 0; width: 540px; }
+        #app-under-test .inActive { visibility: hidden; }
+    </style>
 </head>
 <body>
     <div id="qunit"></div>
     <div id="qunit-fixture"></div>
-    
+
     <!-- QUnit Framework -->
     <script src="https://code.jquery.com/qunit/qunit-2.20.0.js"></script>
-    
+
     <!-- Application Dependencies -->
-    <script src="../d3.v7.min.js"></script>
-    <script src="../popper.js"></script>
-    <script src="../Tooltip.min.js"></script>
-    <script src="../cal-heatmap.min.js"></script>
-    <script src="../flatpickr.min.js"></script>
-    
-    <!-- Mock DOM elements that script.js expects -->
-    <div id="test-fixtures" style="display: none;">
-        <div id="cal-heatmap"></div>
-        <div id="date"></div>
-        <div id="reading"></div>
-        <div id="daynum"></div>
-        <input type="checkbox" id="sl" />
-        <input type="checkbox" id="cs" />
-        <input type="checkbox" id="ex" />
-        <input type="checkbox" id="pc" />
-        <input type="checkbox" id="tv" />
-        <input type="checkbox" id="al" />
-        <input type="checkbox" id="sn" />
-        <input type="checkbox" id="mu" />
-        <input type="checkbox" id="pu" />
-        <input type="checkbox" id="fa" />
-        <input type="checkbox" id="hh" />
-        <input type="checkbox" id="mo" />
-        <input type="checkbox" id="ne" />
-        <input type="checkbox" id="re" />
-        <input type="checkbox" id="ci" />
-        <div id="workout"></div>
-        <input id="datepicker" />
+    <script src="flatpickr.min.js"></script>
+    <script src="d3.v7.min.js"></script>
+    <script src="popper.js"></script>
+    <script src="Tooltip.min.js"></script>
+    <script src="cal-heatmap.min.js"></script>
+
+    <!-- The app markup that script.js expects... keep in sync with the body of index.html -->
+    <div id="app-under-test">
+        <div class="container">
+            <div class="checklist-app">
+                <h2>
+                    <span id="daycount">Daily Checklist </span>
+                    <span><img id="pageLogo" src="images/checklist.png" alt=""></span>
+                    <span id="reportSwitch">
+                        <label class="switch">
+                            <input id="reportOn" type="checkbox" aria-label="Show observance report">
+                            <span class="slider round"></span>
+                        </label>
+                    </span>
+                </h2>
+                <div id="checklistInput">
+                    <div class="row">
+                        <input type="text" id="view-date" placeholder="" aria-label="Day to view">
+                        <button id="goToToday" type="button">Today</button>
+                    </div>
+                    <ul id="list-container">
+                        <li id="fa" role="checkbox" aria-checked="false" tabindex="0">Fast &amp; Abstain from Meat</li>
+                        <li id="sl" role="checkbox" aria-checked="false" tabindex="0">Full Nights Sleep</li>
+                        <li id="mo" role="checkbox" aria-checked="false" tabindex="0">Make a Morning Offering</li>
+                        <li id="re" role="checkbox" aria-checked="false" tabindex="0">Daily Reading (<span id="reading" class="info">Bible</span>)</li>
+                        <li id="cs" role="checkbox" aria-checked="false" tabindex="0">Cold Showers</li>
+                        <li id="ex" role="checkbox" aria-checked="false" tabindex="0">Exercise (<span id="exDays">0</span> of 3 finish this week)</li>
+                        <li id="hh" role="checkbox" aria-checked="false" tabindex="0">Make a Holy Hour</li>
+                        <li id="pc" role="checkbox" aria-checked="false" tabindex="0">Avoided Smartphone &amp; Computer Use</li>
+                        <li id="tv" role="checkbox" aria-checked="false" tabindex="0">No TV or Video Games</li>
+                        <li id="al" role="checkbox" aria-checked="false" tabindex="0">No Alcohol, Soft Drinks, or Sweet Drinks</li>
+                        <li id="sn" role="checkbox" aria-checked="false" tabindex="0">No Snacking, Sweets, or Desserts</li>
+                        <li id="mu" role="checkbox" aria-checked="false" tabindex="0">Only Listen to Spiritually uplifting music</li>
+                        <li id="pu" role="checkbox" aria-checked="false" tabindex="0">No Unnecessary Purchases</li>
+                        <li id="ci" role="checkbox" aria-checked="false" tabindex="0">Check in with your accountability partner</li>
+                        <li id="ne" role="checkbox" aria-checked="false" tabindex="0">Make a Nightly Examination</li>
+                    </ul>
+                </div>
+                <div id="calendarReport">
+                    <div id="cal-heatmap"></div>
+                </div>
+                <span id="version" class="version"></span>
+            </div>
+        </div>
     </div>
-    
+
+    <!-- Test helpers: swaps localStorage for an in-memory copy BEFORE the app loads,
+         so running the tests can never touch real saved data -->
+    <script src="tests/test-utils.js"></script>
+
+    <!-- The real application code under test -->
+    <script src="script.js"></script>
+
     <!-- Test Files -->
-    <script src="test-utils.js"></script>
-    <script src="unit-tests.js"></script>
-    <script src="integration-tests.js"></script>
-    
+    <script src="tests/unit-tests.js"></script>
+    <script src="tests/integration-tests.js"></script>
+
     <script>
         // Configure QUnit
         QUnit.config.autostart = false;
-        
+        QUnit.config.reorder = false;
+
         // Start tests after DOM is ready
         document.addEventListener('DOMContentLoaded', function() {
             QUnit.start();

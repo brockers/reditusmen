@@ -20,8 +20,23 @@ npx http-server  # if Node.js is available
 ```
 
 **Version updates:**
-- Update version in index.html (meta tag with name="version")
-- Current version: 2.1.0
+- Run `./deploy.sh --bump` (or `--bump minor`, `--bump major`, `--bump X.Y.Z`); it updates everything below in one step
+- The version lives in index.html: the meta tag with name="version" (script.js copies it into the footer), the footer text, and the `?v=` query strings on style.css, script.js and manifest.json, which must all match so browsers and CloudFront pick up the new files
+- Current version: 3.1.0
+- There is intentionally no service worker: the app is a local-only PWA using only localStorage
+
+**Deploying:**
+```bash
+./deploy.sh --help           # show help and the live vs local version (no arguments does the same)
+./deploy.sh --dry-run        # show what would be uploaded, change nothing
+./deploy.sh --deploy         # upload to S3, then refresh CloudFront
+./deploy.sh --bump           # bump the version (patch by default; also minor, major or X.Y.Z)
+./deploy.sh --bump --deploy  # bump, then deploy
+```
+- The bucket and CloudFront distribution ID live in `.env.deploy-aws` (gitignored); copy `.env.deploy-aws.example` to create it. Keep those values out of committed files
+- Only the site files listed in `deploy.sh` are uploaded (add new site files to that list); tests and docs are not
+- Nothing is deleted from the bucket: it holds a few images that are not in this repo (e.g. `images/icon-512.png`, used by manifest.json)
+- The script refuses to deploy if the `?v=` values in index.html do not match the version meta tag
 
 ## Architecture & Key Components
 
@@ -68,6 +83,8 @@ xdg-open tests/test-runner.html  # Linux
 # Or serve with any static web server and navigate to /tests/test-runner.html
 python3 -m http.server 8000  # then visit localhost:8000/tests/test-runner.html
 ```
+
+The tests load the real `script.js` against a copy of the app markup in `test-runner.html` (keep that markup in sync with `index.html`). localStorage is replaced with an in-memory copy before the app loads, so the tests never touch real saved data. Nothing is tied to a year: expectations are derived from the Easter date in `script.js`. QUnit itself loads from a CDN, so the runner needs a network connection.
 
 **Test Structure:**
 - `tests/test-runner.html` - QUnit test runner page

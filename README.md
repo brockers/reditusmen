@@ -10,31 +10,32 @@ A free to use production website can be found at [reditusmen.com](https://reditu
 - **Daily Checklist**: Track 15 different spiritual and lifestyle practices
 - **Reditus Men Dailing Readings**: Complete all 4 Gospels over the course of 90 days
 - **Wed/Fri Fasting Support**: The app only shows the fasting options on Wed and Fri
-- **Workout Counter**: Tracks workouts per week with an indicator for the manditory 3 
+- **Workout Counter**: Tracks workouts per week with an indicator for the manditory 3
 - **Calendar Heatmap**: Visual progress report showing completion patterns
 - **Offline Support**: Full PWA functionality with offline data persistence
 - **Mobile Optimized**: Responsive design that works seamlessly on all devices
 - **Local Storage**: All data stored locally for privacy
 - **No build process required**: Deploy files as-is
-- **PWA manifest**: Built-in, enables installability 
-- **Service worker**: Provides offline functionality
+- **PWA manifest**: Built-in, enables installability
 
 ## Getting Started
 
 ### Installation
 
 1. Clone the repository:
+
 ```bash
 git clone git@github.com:brockers/reditusmen.git
 cd reditusmen
 ```
 
-2. **For Development**: Run a local HTTP server using npx:
+1. **For Development**: Run a local HTTP server using npx:
+
 ```bash
 npx http-server
 ```
 
-3. Open app
+1. Open app
 
 The app will be available at `http://localhost:8080`
 
@@ -50,11 +51,12 @@ xdg-open tests/test-runner.html
 
 Or serve with any static web server
 
-```bash 
+```bash
 npx http-server  # Then navigate to http://localhost:8080/tests/test-runner.html
 ```
 
 **Test Coverage:**
+
 - Date calculations (Easter date, 90-day period)
 - Week number calculations
 - Data structure validation
@@ -68,12 +70,15 @@ npx http-server  # Then navigate to http://localhost:8080/tests/test-runner.html
 This application is designed as a static website deployed via AWS infrastructure:
 
 **Production Architecture:**
+
 - **Hosting**: AWS S3 bucket configured for static website hosting
 - **CDN**: CloudFront distribution for global content delivery
 - **Domain**: Production site running at reditusmen.com
 
 **AWS Deployment Steps:**
+
 1. Upload the following files to S3 bucket maintaining directory structure
+
 ```
     disciple90/
     ├── index.html          # Main application HTML
@@ -85,10 +90,10 @@ This application is designed as a static website deployed via AWS infrastructure
     ├── images/            # Icons and screenshots
     └── *.min.js           # Minified third-party libraries
 ```
-2. Ensure bucket has static website hosting enabled
-3. Configure CloudFront distribution to point to S3 origin
-4. Set appropriate cache behaviors for assets
-5. Configure custom domain and SSL certificate
+1. Ensure bucket has static website hosting enabled
+2. Configure CloudFront distribution to point to S3 origin
+3. Set appropriate cache behaviors for assets
+4. Configure custom domain and SSL certificate
 
 **Key Deployment Considerations:**
 
@@ -106,6 +111,7 @@ The application automatically calculates the 90-day period based on Easter. To u
 ### Version Updates
 
 When making changes, update the version number in `index.html`:
+
 ```html
 <meta name="version" content="3.0.0" />
 ```
@@ -113,7 +119,6 @@ When making changes, update the version number in `index.html`:
 ### CloudFront Caching
 
 CloudFront will continue to provide your old static files unless to invalidate the current files from the CloudFront Edge services.  To do that, you will need to go to your distribution in CloudFront and create an invalidation.  You can find more details at [Invalidating Files to Remove Content](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Invalidation.html#invalidating-objects-api)
-
 
 ## Technologies Used
 

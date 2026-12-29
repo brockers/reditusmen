@@ -1,0 +1,7 @@
+# Local settings (deploy targets, etc.)... never commit these
+.env
+.env.*
+!.env.*.example
+
+# Browser test artifacts
+.playwright-mcp/

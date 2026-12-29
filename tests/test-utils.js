@@ -1,19 +1,27 @@
 // Test utilities and helpers
+//
+// The tests run against the real script.js. Nothing in here is tied to a
+// particular year: everything is derived from the Easter date in script.js,
+// so the suite keeps working when that date is updated.
 const TestUtils = {
-    // Store original localStorage for restoration
-    originalLocalStorage: null,
-    
-    // Mock localStorage for testing
+    PRACTICE_IDS: ['sl', 'cs', 'ex', 'pc', 'tv', 'al', 'sn', 'mu', 'pu', 'fa', 'hh', 'mo', 'ne', 're', 'ci'],
+    HOUR_MS: 60 * 60 * 1000,
+
+    // Day 1 is always a Monday, so these day indexes (0 = day 1) are fixed weekdays
+    MONDAY: 0,
+    WEDNESDAY: 2,
+    FRIDAY: 4,
+    SUNDAY: 6,
+
+    // Replace localStorage with an in-memory copy so the tests never touch real saved data
     mockLocalStorage: function() {
-        this.originalLocalStorage = window.localStorage;
         const storage = {};
-        
         const mockStorage = {
             getItem: function(key) {
-                return storage[key] || null;
+                return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null;
             },
             setItem: function(key, value) {
-                storage[key] = value.toString();
+                storage[key] = String(value);
             },
             removeItem: function(key) {
                 delete storage[key];
@@ -22,126 +30,108 @@ const TestUtils = {
                 Object.keys(storage).forEach(key => delete storage[key]);
             }
         };
-        
+
         Object.defineProperty(window, 'localStorage', {
             value: mockStorage,
             writable: true,
             configurable: true
         });
-        
+
         return mockStorage;
     },
-    
-    // Restore original localStorage
-    restoreLocalStorage: function() {
-        if (this.originalLocalStorage) {
-            Object.defineProperty(window, 'localStorage', {
-                value: this.originalLocalStorage,
-                writable: true,
-                configurable: true
-            });
-        }
+
+    // What is currently saved under the app's key (null if nothing)
+    getSaved: function() {
+        return JSON.parse(localStorage.getItem(DB.DBName));
     },
-    
-    // Create a test configuration
-    createTestConfig: function(overrides = {}) {
-        const testEaster = new Date('04/06/2026');
-        const testStart = new Date(testEaster);
-        testStart.setDate(testStart.getDate() - 90);
-        
-        const defaultConfig = {
+
+    // A pristine config in the same shape script.js builds, for testing DB.loadConfig
+    createFreshConfig: function() {
+        return {
             curIndex: 0,
-            startDate: testStart.getTime(),
-            days: this.createTestDays(testStart)
+            startDate: config.startDate,
+            days: config.days.map(d => ({
+                date: d.date,
+                week: d.week,
+                results: Object.assign({}, results)
+            }))
         };
-        
-        return Object.assign({}, defaultConfig, overrides);
     },
-    
-    // Create test days array
-    createTestDays: function(startDate) {
-        const days = [];
-        const jan1 = new Date(startDate.getFullYear(), 0, 1);
-        
-        for (let i = 0; i < 90; i++) {
-            const date = new Date(startDate.getTime() + (i * 24 * 60 * 60 * 1000));
-            const weekOfYear = this.getWeekOfYear(jan1, date);
-            
-            days.push({
-                date: date.getTime(),
-                week: "week" + weekOfYear,
-                results: {
-                    "sl": false, "cs": false, "ex": false,
-                    "pc": false, "tv": false, "al": false,
-                    "sn": false, "mu": false, "pu": false,
-                    "fa": false, "hh": false, "mo": false,
-                    "ne": false, "re": false, "ci": false
+
+    // Noon on a given program day (0 = day 1)... a safe "now" for that day
+    noonOfDay: function(index) {
+        return config.days[index].date + 12 * this.HOUR_MS;
+    },
+
+    // Run fn as though the current time were `ms`. Explicit dates still work normally.
+    withFakeNow: function(ms, fn) {
+        const RealDate = Date;
+        class FakeDate extends RealDate {
+            constructor(...args) {
+                if (args.length === 0) {
+                    super(ms);
+                } else {
+                    super(...args);
                 }
-            });
+            }
+            static now() {
+                return ms;
+            }
         }
-        
-        return days;
-    },
-    
-    // Copy of getWeekOfYear function for testing
-    getWeekOfYear: function(januaryFirst, currentDate) {
-        const daysToNextMonday = (januaryFirst.getDay() === 1) ? 0 : (7 - januaryFirst.getDay()) % 7;
-        const nextMonday = new Date(januaryFirst.getFullYear(), 0, januaryFirst.getDate() + daysToNextMonday);
-        return (currentDate < nextMonday) ? 52 : (currentDate > nextMonday ? Math.ceil((currentDate - nextMonday) / (24 * 3600 * 1000) / 7) : 1);
-    },
-    
-    // Simulate checkbox clicks
-    simulateCheckboxClick: function(checkboxId) {
-        const checkbox = document.getElementById(checkboxId);
-        if (checkbox) {
-            checkbox.checked = !checkbox.checked;
-            const event = new Event('change', { bubbles: true });
-            checkbox.dispatchEvent(event);
+        window.Date = FakeDate;
+        try {
+            return fn();
+        } finally {
+            window.Date = RealDate;
         }
     },
-    
-    // Get all checkbox states
-    getCheckboxStates: function() {
-        const checkboxIds = ['sl', 'cs', 'ex', 'pc', 'tv', 'al', 'sn', 'mu', 'pu', 'fa', 'hh', 'mo', 'ne', 're', 'ci'];
-        const states = {};
-        
-        checkboxIds.forEach(id => {
-            const checkbox = document.getElementById(id);
-            states[id] = checkbox ? checkbox.checked : false;
+
+    // Put the app back to a known state: nothing checked, day 1, checklist showing, nothing saved
+    resetApp: function() {
+        localStorage.clear();
+        config.days.forEach(d => {
+            Object.keys(results).forEach(k => { d.results[k] = false; });
         });
-        
-        return states;
+        const reportToggle = document.getElementById('reportOn');
+        if (reportToggle.checked) {
+            reportToggle.click();
+        }
+        this.showDay(0);
+        lastSeenDay = new Date().toDateString();
     },
-    
-    // Clear all checkboxes
-    clearAllCheckboxes: function() {
-        const checkboxIds = ['sl', 'cs', 'ex', 'pc', 'tv', 'al', 'sn', 'mu', 'pu', 'fa', 'hh', 'mo', 'ne', 're', 'ci'];
-        
-        checkboxIds.forEach(id => {
-            const checkbox = document.getElementById(id);
-            if (checkbox) {
-                checkbox.checked = false;
-                checkbox.classList.remove('checked');
-            }
-        });
+
+    // Show a program day (0 = day 1) the same way picking it in the date picker would
+    showDay: function(index) {
+        getValidDateAndSetIndex(config, new Date(config.days[index].date));
+        setTitle(config);
+        setResults(config);
     },
-    
-    // Calculate expected reading for a day
-    calculateExpectedReading: function(dayIndex) {
-        const gospels = {
-            "Matthew": 28,
-            "Mark": 16,
-            "Luke": 24,
-            "John": 21
-        };
-        
-        const readings = [];
-        Object.entries(gospels).forEach(([book, chapters]) => {
-            for (let i = 1; i <= chapters; i++) {
-                readings.push(`${book} Chapter ${i}`);
-            }
+
+    // Press a key on an element the way a keyboard user would
+    pressKey: function(element, key) {
+        const event = new KeyboardEvent('keydown', { key: key, bubbles: true, cancelable: true });
+        element.dispatchEvent(event);
+        return event;
+    },
+
+    // Wait until check() returns something truthy (the heatmap draws asynchronously)
+    waitFor: function(check, timeoutMs = 3000) {
+        return new Promise((resolve, reject) => {
+            const started = Date.now();
+            const poll = () => {
+                const value = check();
+                if (value) {
+                    resolve(value);
+                } else if (Date.now() - started > timeoutMs) {
+                    reject(new Error('Timed out waiting for condition'));
+                } else {
+                    setTimeout(poll, 25);
+                }
+            };
+            poll();
         });
-        
-        return readings[dayIndex] || "No reading for today";
     }
 };
+
+// Must happen before script.js loads (it reads and writes saved data as soon as it runs)
+TestUtils.mockLocalStorage();

@@ -1,15 +1,13 @@
-const today = new Date();
-// Enter Easter and calculate backwards 
+// Enter Easter and calculate backwards
 // MUST BE IN MM/DD/YYYY format to account for timezone issues
 const Easter = new Date('03/28/2027');
 const year = Easter.getFullYear();
+const DAY_MS = 24 * 60 * 60 * 1000;
+const TOTAL_DAYS = 90;
 // Get our Easter date and set start to 90 days earlier
 const start = new Date(Easter);
-start.setDate(start.getDate() - 90);
+start.setDate(start.getDate() - TOTAL_DAYS);
 console.log("Start Date of Exodus 90 is: " + start.toDateString());
-const jan1 = new Date(year, 0, 1);
-const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const dayNames = ["Sunday", "Monday", "Tueday", "Wednesday", "Thusday", "Friday", "Saturday"];
 // Default everything to unchecked for all days
 const results = {
   "sl": false, "cs": false, "ex": false,
@@ -19,13 +17,16 @@ const results = {
   "ne": false, "re": false, "ci": false
 };
 // Setup our primary localstorage data structure
-const ninetyDays = Array(90).fill(start.getTime()).map((v, k) => {
-  const newDay = new Date(v + (k * (60 * 60 * 24 * 1000)));
-  const weekOfYear = getWeekOfYear(jan1, newDay);
+// Each day is built from calendar dates (not start + n * 24h) so every day
+// lands on local midnight, even across daylight saving changes.
+// Easter is a Sunday, so day 1 is always a Monday and the program weeks
+// (used for the workout counter) run Monday through Sunday.
+const ninetyDays = Array.from({ length: TOTAL_DAYS }, (v, k) => {
+  const newDay = new Date(start.getFullYear(), start.getMonth(), start.getDate() + k);
   return {
     "date": newDay.getTime(),
-    "week": "week" + weekOfYear,
-    "results": JSON.parse(JSON.stringify(results))
+    "week": "week" + (Math.floor(k / 7) + 1),
+    "results": Object.assign({}, results)
   }
 });
 // Default Configuration for all 90 days
@@ -49,6 +50,8 @@ const readings = Object.entries(books).flatMap((b) => {
   };
   return chapters;
 });
+// The four Gospels are 89 chapters... day 90 (Holy Saturday) finishes with the Resurrection chapter
+readings.push("1 Corinthians Chapter 15");
 
 // Storage
 const DB = {
@@ -57,95 +60,79 @@ const DB = {
     localStorage.setItem(this.DBName, JSON.stringify(c));
   },
   "loadConfig": function (c) {
-    const saved = JSON.parse(localStorage.getItem(this.DBName));
-    if (!saved) {
-      console.log("No existing saved values from localStorage... using defaults.");
-    } else {
-      Object.assign(c, saved);
-      Object.keys(results).forEach((k) => {
-        if (!c.days[0].results.hasOwnProperty(k)) {
-          console.log("Key " + k + " is missing from config... adding.");
-          c.days.forEach(d => { d.results[k] = false; });
-        }
-      });
-      // Ealier bug means I need to reset any days in the future to false... even on saved data
-      c.days.forEach(d => {
-        if (d.date > today.getTime()) {
-          console.log("Resetting future date " + d.date + " back to default.");
-          d.results = JSON.parse(JSON.stringify(results));
-        }
-      });
+    let saved = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(this.DBName));
+    } catch (e) {
+      console.log("Saved values in localStorage could not be read... using defaults.");
     }
+    if (!saved || !Array.isArray(saved.days)) {
+      console.log("No existing saved values from localStorage... using defaults.");
+      return;
+    }
+    // Only the checkmarks are taken from saved data, matched by day number.
+    // Dates and weeks are always rebuilt above, which repairs anything saved
+    // by an earlier version or in a different timezone.
+    const now = Date.now();
+    c.days.forEach((d, i) => {
+      const s = saved.days[i];
+      // Ealier bug means days in the future always stay at the default... even on saved data
+      if (!s || !s.results || d.date > now) { return; }
+      Object.keys(results).forEach((k) => { d.results[k] = s.results[k] === true; });
+    });
   }
 }
 
 // intialize our heatmap
 const cal = new CalHeatmap();
 
-// Need to know the week number for workout calculations
-function getWeekOfYear(januaryFirst, currentDate) {
-  const daysToNextMonday = (januaryFirst.getDay() === 1) ? 0 : (7 - januaryFirst.getDay()) % 7;
-  const nextMonday = new Date(januaryFirst.getFullYear(), 0, januaryFirst.getDate() + daysToNextMonday);
-  return (currentDate < nextMonday) ? 52 : (currentDate > nextMonday ? Math.ceil((currentDate - nextMonday) / (24 * 3600 * 1000) / 7) : 1);
+// Fasting is only on Wednesdays and Fridays
+function isFastDay(date) {
+  return date.getDay() === 3 || date.getDay() === 5;
+}
+
+// The practices that apply on a given day... the checklist and the report both use this
+function practicesFor(date) {
+  const fast = isFastDay(date);
+  return Object.keys(results).filter((k) => k !== "fa" || fast);
+}
+
+// Which day of the program (0 = day 1) a calendar date is, ignoring time of day and timezone shifts
+function dayNumber(date) {
+  const from = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
+  const to = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  return Math.round((to - from) / DAY_MS);
 }
 
 function setResults(c) {
-  Object.entries(c.days[c.curIndex].results).forEach(([n, v]) => {
+  const day = c.days[c.curIndex];
+  Object.entries(day.results).forEach(([n, v]) => {
     const element = document.getElementById(n);
-    if (v) {
-      element.classList.add("checked");
-    } else {
-      element.classList.remove("checked");
-    }
+    element.classList.toggle("checked", v);
+    element.setAttribute("aria-checked", v ? "true" : "false");
   });
-  const displayDay = new Date(c.days[c.curIndex].date);
-  const fa = document.getElementById("fa");
-  if (displayDay.getDay() === 3 || displayDay.getDay() === 5) {
-    fa.style.display = "block";
-  } else {
-    fa.style.display = "none";
-  }
+  document.getElementById("fa").hidden = !isFastDay(new Date(day.date));
   // Get weekly workout totals
-  const workoutDays = c.days.filter((obj) => { return obj.results.ex })
-    .map((v) => v.week)
-    .reduce((acc, curr) => { acc[curr] = (acc[curr] || 0) + 1; return acc; }, {});;
-  const exTotal = workoutDays[c.days[c.curIndex].week] || "0";
+  const exTotal = c.days.filter((d) => d.week === day.week && d.results.ex).length;
   const ex = document.getElementById("exDays");
   // Set weekly workout totals
   ex.innerText = exTotal;
-  if (exTotal < 3) {
-    ex.classList.add("warning");
-    ex.classList.remove("success");
-  } else {
-    ex.classList.add("success");
-    ex.classList.remove("warning");
-  }
-  const re = document.getElementById("reading");
-  re.innerText = readings[c.curIndex];
+  ex.classList.toggle("warning", exTotal < 3);
+  ex.classList.toggle("success", exTotal >= 3);
+  document.getElementById("reading").innerText = readings[c.curIndex];
 }
 
 function getClosestToToday(c) {
-  const timeless = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  return getValidDateAndSetIndex(c, timeless.getTime());
+  getValidDateAndSetIndex(c, new Date());
 }
 
-function getValidDateAndSetIndex(conf, day) {
-  if (day <= conf.days[0].date) {
-    conf.curIndex = 0;
-  } else if (day >= conf.days[conf.days.length - 1].date) {
-    conf.curIndex = conf.days[conf.days.length - 1];
-  } else {
-    conf.days.forEach((val, ind) => {
-      if (val.date === day || (val.date - 3600000) === day) {
-        conf.curIndex = ind;
-      }
-    });
-  }
+// Days before the program show day 1, days after it show day 90
+function getValidDateAndSetIndex(conf, date) {
+  conf.curIndex = Math.min(Math.max(dayNumber(date), 0), conf.days.length - 1);
   DB.saveConfig(conf);
 }
 
 function setTitle(conf) {
-  // console.log(dayInd);
   const checklistInput = document.getElementById("checklistInput");
   const daycount = document.getElementById("daycount");
   const pageLogo = document.getElementById("pageLogo")
@@ -159,20 +146,26 @@ function setTitle(conf) {
   }
 };
 
-function setHeatMap(conf) {
-
-  const maxResults = Object.entries(results).length;
-  const dataResults = conf.days.map((d) => {
-    var count = 0;
-    Object.entries(d.results).forEach((n, v) => {
-      if (n[1] === true) {
-        // console.log(n[0]);
-        // console.log(d);
-        count++
-      };
-    });
-    return { date: d.date, value: count };
+// Each day is the share of that day's practices completed (0 to 1), so a
+// perfect day is the same color whether or not it is a fasting day
+function getHeatMapData(conf) {
+  return conf.days.map((d) => {
+    const practices = practicesFor(new Date(d.date));
+    const count = practices.filter((k) => d.results[k] === true).length;
+    return { date: d.date, value: count / practices.length };
   });
+}
+
+// Tooltip for one day of the report... value is that day's share from getHeatMapData
+function getHeatMapTooltip(value, date, label) {
+  // Days outside of the 90 have no data
+  if (value === null || value === undefined) { return label; }
+  const total = practicesFor(date).length;
+  return (Math.round(value * total) + " of " + total + " on " + label);
+}
+
+function setHeatMap(conf) {
+  const dataResults = getHeatMapData(conf);
   // Draw our heatmap
   cal.paint({
     verticalOrientation: true,
@@ -203,20 +196,13 @@ function setHeatMap(conf) {
       color: {
         type: 'linear',
         range: ['#e8fff0', '#0b3b0b'],
-        domain: [0, Object.keys(results).length]
+        domain: [0, 1]
       }
     },
   }, [
     [
       Tooltip, {
-        text: (d, v, djs) => {
-          const total = () => {
-            if (djs.day() === 0) { return maxResults - 2; }
-            else if ((djs.day() === 3) || (djs.day() === 5)) { return maxResults; }
-            else { return maxResults - 1; }
-          };
-          return (v + " of " + total() + " on " + djs.format('MMM D'));
-        }
+        text: (d, v, djs) => getHeatMapTooltip(v, djs.toDate(), djs.format('MMM D'))
       }
     ]
   ]);
@@ -225,11 +211,22 @@ function setHeatMap(conf) {
 DB.loadConfig(config);
 const listContainer = document.getElementById("list-container");
 
-listContainer.addEventListener("click", (e) => {
-  if (config.days[config.curIndex].results.hasOwnProperty(e.target.id)) {
-    config.days[config.curIndex].results[e.target.id] = config.days[config.curIndex].results[e.target.id] ? false : true;
-    DB.saveConfig(config);
-    setResults(config);
+function toggleItem(target) {
+  const item = target.closest ? target.closest("li") : null;
+  if (!item || !listContainer.contains(item)) { return false; }
+  const day = config.days[config.curIndex];
+  if (!day.results.hasOwnProperty(item.id)) { return false; }
+  day.results[item.id] = !day.results[item.id];
+  DB.saveConfig(config);
+  setResults(config);
+  return true;
+}
+
+listContainer.addEventListener("click", (e) => { toggleItem(e.target); });
+// Space or Enter checks the focused item, same as a native checkbox
+listContainer.addEventListener("keydown", (e) => {
+  if ((e.key === " " || e.key === "Enter") && toggleItem(e.target)) {
+    e.preventDefault();
   }
 });
 
@@ -239,39 +236,64 @@ const checklistInput = document.getElementById("checklistInput");
 const ch_containers = document.getElementsByClassName("ch-container");
 
 reportToggle.addEventListener("change", () => {
-  setHeatMap(config);
-  checklistInput.classList.toggle("inActive");
-  calendarReport.classList.toggle("active");
+  // Only draw the report when it is being shown
+  if (reportToggle.checked) {
+    setHeatMap(config);
+  }
+  checklistInput.classList.toggle("inActive", reportToggle.checked);
+  calendarReport.classList.toggle("active", reportToggle.checked);
   for (var i = 0; i < ch_containers.length; i++) {
-    ch_containers[i].classList.toggle("inActive");
+    ch_containers[i].classList.toggle("inActive", !reportToggle.checked);
   }
   setTitle(config);
 });
 
-const flatpickr = document.getElementById("view-date").flatpickr({
+const datePicker = document.getElementById("view-date").flatpickr({
   enableTime: false,
   dateFormat: "l M j, Y",
   minDate: ninetyDays[0].date,
-  maxDate: ninetyDays[89].date,
+  maxDate: ninetyDays[TOTAL_DAYS - 1].date,
   onChange: (date, dString, inst) => {
-    getValidDateAndSetIndex(config, date[0].getTime());
+    if (!date[0]) { return; }
+    getValidDateAndSetIndex(config, date[0]);
     setTitle(config);
     setResults(config);
   },
 });
 
-const goToTodayBtn = document.getElementById("goToToday");
-goToTodayBtn.addEventListener("click", (e) => {
+function showToday() {
   getClosestToToday(config);
-  flatpickr.setDate(config.days[config.curIndex].date);
-  // setDateForm(config);
+  datePicker.setDate(config.days[config.curIndex].date);
   setTitle(config);
   setResults(config);
+}
+
+document.getElementById("goToToday").addEventListener("click", showToday);
+
+// The app is often left open (or installed) for days at a time, so move to
+// the new day whenever the calendar date changes
+let lastSeenDay = new Date().toDateString();
+function checkForNewDay() {
+  const now = new Date().toDateString();
+  if (now === lastSeenDay) { return; }
+  lastSeenDay = now;
+  showToday();
+  if (reportToggle.checked) {
+    setHeatMap(config);
+  }
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) { checkForNewDay(); }
 });
+window.addEventListener("focus", checkForNewDay);
+window.addEventListener("pageshow", checkForNewDay);
+setInterval(checkForNewDay, 60 * 1000);
+
+// Show the version from the meta tag in index.html
+const versionMeta = document.querySelector('meta[name="version"]');
+if (versionMeta) {
+  document.getElementById("version").innerText = "v" + versionMeta.content;
+}
 
 // Setup Initial Screen view
-getClosestToToday(config);
-flatpickr.setDate(today);
-setTitle(config);
-setResults(config);
-
+showToday();

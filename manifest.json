@@ -43,7 +43,7 @@
 	{
 		"name": "Reditus Men",
 		"short_name": "Reditus Men",
-		"description": "Daily Checklist for Redius Men",
+		"description": "Daily Checklist for Reditus Men",
 		"url": "index.html",
 		"icons": [{ "src": "/images/icon-512.png", "sizes": "512x512" }]
 	}
