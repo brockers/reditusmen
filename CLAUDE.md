@@ -22,7 +22,7 @@ npx http-server  # if Node.js is available
 **Version updates:**
 - Run `./deploy.sh --bump` (or `--bump minor`, `--bump major`, `--bump X.Y.Z`); it updates everything below in one step
 - The version lives in index.html: the meta tag with name="version" (script.js copies it into the footer), the footer text, and the `?v=` query strings on style.css, script.js and manifest.json, which must all match so browsers and CloudFront pick up the new files
-- Current version: 3.1.0
+- Current version: 4.0.0
 - There is intentionally no service worker: the app is a local-only PWA using only localStorage
 
 **Deploying:**
